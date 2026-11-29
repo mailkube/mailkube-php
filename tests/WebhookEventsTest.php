@@ -7,6 +7,7 @@ namespace Mailkube\Tests;
 use Mailkube\Event\DomainStatusEvent;
 use Mailkube\Event\EmailBouncedEvent;
 use Mailkube\Event\EmailClickedEvent;
+use Mailkube\Event\EmailComplainedEvent;
 use Mailkube\Event\EmailDeliveredEvent;
 use Mailkube\Event\EmailDeliveryDelayedEvent;
 use Mailkube\Event\EmailFailedEvent;
@@ -26,6 +27,13 @@ use PHPUnit\Framework\TestCase as BaseTestCase;
  */
 final class WebhookEventsTest extends BaseTestCase
 {
+    private const COMPLAINT = [
+        'recipient' => 'alice@example.com',
+        'timestamp' => '2026-10-15T08:30:00.000Z',
+        'feedback_type' => 'abuse',
+        'provider' => 'yahoo.com',
+    ];
+
     private const DELIVERY = ['recipient' => 'b@y.com', 'timestamp' => '2026-08-13T10:00:00Z'];
 
     private const FAILURE = [
@@ -84,6 +92,7 @@ final class WebhookEventsTest extends BaseTestCase
             ],
             'email.opened' => $message + ['open' => self::OPEN],
             'email.clicked' => $message + ['click' => self::OPEN + ['link' => 'https://x.example/y']],
+            'email.complained' => $message + ['complaint' => self::COMPLAINT],
             'domain.status' => [
                 'domain' => 'yourdomain.com',
                 'status' => 'active',
@@ -141,6 +150,7 @@ final class WebhookEventsTest extends BaseTestCase
             'failed' => ['email.failed', EmailFailedEvent::class],
             'opened' => ['email.opened', EmailOpenedEvent::class],
             'clicked' => ['email.clicked', EmailClickedEvent::class],
+            'complained' => ['email.complained', EmailComplainedEvent::class],
             'domain' => ['domain.status', DomainStatusEvent::class],
             'webhook' => ['webhook.status', WebhookStatusEvent::class],
         ];
@@ -160,6 +170,7 @@ final class WebhookEventsTest extends BaseTestCase
             'email.failed',
             'email.opened',
             'email.clicked',
+            'email.complained',
             'domain.status',
             'webhook.status',
         ], self::catalogueTypes());
@@ -319,6 +330,18 @@ final class WebhookEventsTest extends BaseTestCase
         self::assertSame('FR', $opened->data->open->country);
         // Elected separately, so it stays unset even though the address was recorded.
         self::assertSame('', $opened->data->open->userAgent);
+    }
+
+    public function testTheComplaintBlockResolvesItsSnakeCaseWireKeys(): void
+    {
+        $event = Webhooks::parseEvent(self::body('email.complained', self::payloads()['email.complained']));
+
+        self::assertInstanceOf(EmailComplainedEvent::class, $event);
+        self::assertSame('alice@example.com', $event->data->complaint->recipient);
+        self::assertSame('2026-10-15T08:30:00.000Z', $event->data->complaint->timestamp);
+        self::assertSame('abuse', $event->data->complaint->feedbackType);
+        self::assertSame('yahoo.com', $event->data->complaint->provider);
+        self::assertSame('Hello world', $event->data->subject);
     }
 
     public function testTheDomainStatusPreviousBlockIsRead(): void

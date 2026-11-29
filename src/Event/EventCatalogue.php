@@ -31,6 +31,7 @@ final class EventCatalogue
         'email.failed' => EmailFailedEvent::class,
         'email.opened' => EmailOpenedEvent::class,
         'email.clicked' => EmailClickedEvent::class,
+        'email.complained' => EmailComplainedEvent::class,
         'domain.status' => DomainStatusEvent::class,
         'webhook.status' => WebhookStatusEvent::class,
     ];

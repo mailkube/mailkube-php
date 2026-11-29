@@ -11,8 +11,8 @@ use Mailkube\Model\Tag;
  * The fields every `email.*` event's `data` block carries.
  *
  * Abstract, and never instantiated: each concrete event's data class extends it and adds exactly
- * one nested block under its own key. Declaring the shared seven once is what keeps nine data
- * classes from being nine copies of the same constructor.
+ * one nested block under its own key. Declaring the shared seven once is what keeps ten data
+ * classes from being ten copies of the same constructor.
  *
  * `domain`, `subject`, `to` and `from` are always **sent** as keys but their values may be null:
  * the server resolves them through the sending transaction, which a per-recipient event can
