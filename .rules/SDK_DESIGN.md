@@ -83,14 +83,14 @@ injected PSR-18 implementation.
   silently return only the last page. `tests/PaginationTest.php` materializes the iterator for
   exactly this reason; a `foreach`-only test passes while the bug ships.
 - **Webhook events are a sealed-by-convention class hierarchy**, where python has a discriminated
-  union of models. `abstract WebhookEvent` carries `type`/`createdAt`/`raw`; each of the eleven
+  union of models. `abstract WebhookEvent` carries `type`/`createdAt`/`raw`; each of the twelve
   types is a `final` subclass declaring its own typed `data`. `instanceof` narrowing is what gives
   a PHP caller the guarantee python gets from the union, and `Event/EventCatalogue.php`'s `MAP` is
   both the parse table and the known-type set so an event cannot be half-registered.
 - **Event data and context classes may extend an `abstract` base.** `MessageEventData` holds the
   seven fields every `email.*` event shares and `InteractionContext` the three an open and a click
-  share. Leaves stay `final`; the bases are never instantiated. Without them, nine data classes
-  are nine copies of one constructor, which the duplication gate rejects outright.
+  share. Leaves stay `final`; the bases are never instantiated. Without them, ten data classes
+  are ten copies of one constructor, which the duplication gate rejects outright.
 - **The version comes from `Composer\InstalledVersions`**, never a literal, so the
   User-Agent reports the released version by construction. The leading `v` is stripped: releases
   are tagged `vX.Y.Z` and Composer records the tag's pretty form verbatim, so without the strip

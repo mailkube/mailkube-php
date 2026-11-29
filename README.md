@@ -250,6 +250,7 @@ See `examples/sign_webhook.php`, which signs a delivery and prints a fixture tha
 | `email.failed` | `EmailFailedEvent` | `failed` |
 | `email.opened` | `EmailOpenedEvent` | `open` |
 | `email.clicked` | `EmailClickedEvent` | `click` |
+| `email.complained` | `EmailComplainedEvent` | `complaint` |
 | `domain.status` | `DomainStatusEvent` | `previous` |
 | `webhook.status` | `WebhookStatusEvent` | `previous` |
 
