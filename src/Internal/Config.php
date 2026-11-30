@@ -34,7 +34,8 @@ final class Config
     /**
      * Resolve configuration from explicit arguments, then the environment, then the defaults.
      *
-     * @throws MailkubeException If no API key is provided or found in the environment.
+     * @throws MailkubeException If no API key is provided or found in the environment, or if it
+     *                           contains CR, LF or a non-ASCII character.
      */
     public function __construct(
         ?string $apiKey = null,
@@ -43,17 +44,18 @@ final class Config
         ?string $userAgentSuffix = null,
     ) {
         $resolvedKey = $apiKey ?? self::env('MAILKUBE_API_KEY');
+        $keySource = $apiKey === null ? 'MAILKUBE_API_KEY' : 'apiKey';
         if ($resolvedKey === null || $resolvedKey === '') {
             throw new MailkubeException(
                 'No API key provided. Pass $apiKey or set the MAILKUBE_API_KEY environment variable.'
             );
         }
-        $this->apiKey = $resolvedKey;
+        $this->apiKey = HeaderValue::require($keySource, $resolvedKey);
         $this->baseUrl = $baseUrl ?? self::env('MAILKUBE_BASE_URL') ?? self::DEFAULT_BASE_URL;
         $suffix = trim($userAgentSuffix ?? '');
-        // Dropped rather than sanitized: a header value that could split the request is not one
-        // this package will send, and silently repairing it hides the caller's bug.
-        $this->userAgentSuffix = preg_match('/[\r\n]/', $suffix) === 1 ? '' : $suffix;
+        // Dropped rather than sanitized: a header value that could split the request, or that is not
+        // ASCII, is not one this package will send, and silently repairing it hides the caller's bug.
+        $this->userAgentSuffix = HeaderValue::isSendable($suffix) ? $suffix : '';
     }
 
     /**

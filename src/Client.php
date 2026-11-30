@@ -51,6 +51,10 @@ use Psr\Log\NullLogger;
  * There are deliberately **no built-in retries**. A rate-limit error carries its retry-after
  * value and a server error is documented as safe to retry, so the calling application decides.
  * Pass an idempotency key to make a retry safe.
+ *
+ * **Header values are checked before any request.** The API key and an idempotency key travel as
+ * HTTP headers, so one containing CR, LF or a non-ASCII character raises {@see MailkubeException}
+ * naming the parameter, never its value.
  */
 final class Client
 {
@@ -68,10 +72,11 @@ final class Client
      *
      * @phpstan-param string|null $userAgentSuffix A `name/version` token identifying software that
      *     wraps this SDK — a CLI, an internal service, a framework integration — appended after
-     *     this SDK's own token. A value containing CR or LF is ignored.
+     *     this SDK's own token. A value containing CR, LF or a non-ASCII character is ignored.
      *
-     * @throws MailkubeException If no API key is provided or found in the environment, or if no
-     *                           PSR-18 client / PSR-17 factory is installed and none was passed.
+     * @throws MailkubeException If no API key is provided or found in the environment, if the key
+     *                           contains CR, LF or a non-ASCII character, or if no PSR-18 client /
+     *                           PSR-17 factory is installed and none was passed.
      */
     public function __construct(
         ?string $apiKey = null,
