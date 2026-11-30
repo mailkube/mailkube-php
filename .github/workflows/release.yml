@@ -43,10 +43,15 @@ jobs:
       # and no `@semantic-release/changelog` on purpose: a bot commit to `main` would be
       # rejected by the branch ruleset, and github-actions[bot] cannot be added to a ruleset
       # bypass list. The release notes are the changelog. See .rules/RELEASE.md.
+      # The major is pinned on purpose, as in mailkube-go. Unpinned, npx resolves the newest release
+      # at run time, and a new major can change the config schema or the Node floor and break a
+      # release with no change in this repository. 24 is what the last release ran:
+      # 25 and later need a newer Node than the one set up above. No manifest lists this
+      # dependency, so Dependabot cannot see it and bumping it is a manual task.
       - name: Release (semantic-release — tag + GitHub Release, no commit, no registry publish)
         run: >-
           npx --yes
-          -p semantic-release
+          -p semantic-release@24
           semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

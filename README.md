@@ -63,8 +63,13 @@ $client = new Client(httpClient: $myPsr18Client, requestFactory: $f, streamFacto
 **About the User-Agent suffix.** If your code wraps this SDK — a CLI, an internal service, a
 framework integration — pass a `name/version` token and it is appended to the SDK's own, after a
 single space: `mailkube-php/1.1.0 mailkube-laravel/0.1.0`. This SDK's token always leads.
-Surrounding whitespace is trimmed, and a value containing CR or LF is **ignored** rather than
-cleaned up, because a header value that could split the request is not one this package will send.
+Surrounding whitespace is trimmed, and a value containing CR, LF or a non-ASCII character is
+**ignored** rather than cleaned up, because a header value that could split the request, or that
+an HTTP library cannot encode, is not one this package will send.
+
+**About header values.** The API key and an idempotency key travel as HTTP headers. One that
+contains CR, LF or a non-ASCII character raises `MailkubeException` before any request, naming the
+parameter (`apiKey`, `MAILKUBE_API_KEY` or `idempotencyKey`) and never its value.
 
 **About the timeout.** PSR-18 exposes no timeout API, so the value can only reach a concrete
 client. Pass no `httpClient:` and the SDK builds a Guzzle or Symfony client carrying it. Inject

@@ -82,19 +82,79 @@ final class ConfigTest extends BaseTestCase
             'blank' => ['   '],
             'newline' => ["cli/1.0\ninjected: yes"],
             'carriage' => ["cli/1.0\rinjected: yes"],
+            'e acute' => ["cli/\u{e9}"],
+            'y diaeresis' => ["cli/\u{ff}"],
+            'emoji' => ["cli/\u{1F600}"],
+            'cjk' => ["\u{30af}\u{30e9}/1.0"],
         ];
     }
 
     #[DataProvider('unusableSuffixes')]
     public function testAnUnusableUserAgentSuffixLeavesTheHeaderUntouched(string $suffix): void
     {
-        // Blank is a no-op; CR/LF is dropped rather than cleaned, so nothing can split the header.
+        // Blank is a no-op; CR, LF and non-ASCII are dropped rather than cleaned, so nothing can split
+        // the header or put bytes on the wire that the server never issued.
         $config = new Config('mk_test', null, 30.0, $suffix);
 
         self::assertSame(
             'mailkube-php/' . Config::version(),
             $config->defaultHeaders()['User-Agent'],
         );
+    }
+
+    /**
+     * Header values the SDK refuses to send.
+     *
+     * @phpstan-return array<string, array{string}>
+     */
+    public static function unsendableValues(): array
+    {
+        return [
+            'e acute' => ["mk_caf\u{e9}"],
+            'y diaeresis' => ["mk_\u{ff}"],
+            'emoji' => ["mk_\u{1F600}"],
+            'carriage return' => ["mk_a\rb"],
+            'line feed' => ["mk_a\nb"],
+            'trailing line feed' => ["mk_ab\n"],
+        ];
+    }
+
+    #[DataProvider('unsendableValues')]
+    public function testAnApiKeyThatCannotBeAHeaderValueRaisesTheBaseErrorNamingTheParameter(string $key): void
+    {
+        try {
+            new Config($key);
+            self::fail('Expected a MailkubeException.');
+        } catch (MailkubeException $exception) {
+            self::assertSame(MailkubeException::class, $exception::class);
+            self::assertSame(
+                'apiKey contains a non-ASCII character or a line break, so it cannot be sent as a header.',
+                $exception->getMessage(),
+            );
+            self::assertStringNotContainsString($key, $exception->getMessage());
+        }
+    }
+
+    #[DataProvider('unsendableValues')]
+    public function testAnEnvironmentApiKeyThatCannotBeAHeaderValueNamesTheVariable(string $key): void
+    {
+        putenv('MAILKUBE_API_KEY=' . $key);
+
+        try {
+            new Config();
+            self::fail('Expected a MailkubeException.');
+        } catch (MailkubeException $exception) {
+            self::assertSame(
+                'MAILKUBE_API_KEY contains a non-ASCII character or a line break, so it cannot be sent as a header.',
+                $exception->getMessage(),
+            );
+            self::assertStringNotContainsString($key, $exception->getMessage());
+        }
+    }
+
+    public function testAnOrdinaryApiKeyIsAccepted(): void
+    {
+        self::assertSame('mk_abc123_-.~', (new Config('mk_abc123_-.~'))->apiKey);
     }
 
     public function testASurroundingSpaceInTheUserAgentSuffixIsTrimmed(): void

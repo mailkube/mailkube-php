@@ -19,6 +19,7 @@ use Mailkube\Exception\MailkubeException;
 use Mailkube\Exception\NotFoundException;
 use Mailkube\Exception\RateLimitException;
 use Mailkube\Exception\ServerException;
+use Mailkube\Internal\Config;
 use Mailkube\Model\Attachment;
 use Mailkube\Model\Tag;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -129,6 +130,65 @@ final class ClientTest extends TestCase
 
         self::assertSame('key-1', $this->sentRequest()->getHeaderLine('Idempotency-Key'));
         self::assertArrayNotHasKey('idempotency_key', $this->sentBody());
+    }
+
+    /**
+     * Idempotency keys the SDK must refuse to put in a header.
+     *
+     * @phpstan-return array<string, array{string}>
+     */
+    public static function unsendableIdempotencyKeys(): array
+    {
+        return [
+            'e acute' => ["key-caf\u{e9}"],
+            'y diaeresis' => ["key-\u{ff}"],
+            'emoji' => ["key-\u{1F600}"],
+            'carriage return' => ["key-1\rX-Injected: yes"],
+            'line feed' => ["key-1\nX-Injected: yes"],
+        ];
+    }
+
+    #[DataProvider('unsendableIdempotencyKeys')]
+    public function testAnIdempotencyKeyThatCannotBeAHeaderRaisesTheBaseErrorBeforeAnyRequest(string $key): void
+    {
+        $client = $this->client();
+
+        try {
+            $client->emails->send(from: 'a@x.com', to: 'b@y.com', subject: 'Hi', idempotencyKey: $key);
+            self::fail('Expected a MailkubeException.');
+        } catch (MailkubeException $exception) {
+            self::assertSame(MailkubeException::class, $exception::class);
+            self::assertSame(
+                'idempotencyKey contains a non-ASCII character or a line break, so it cannot be sent as a header.',
+                $exception->getMessage(),
+            );
+            self::assertStringNotContainsString($key, $exception->getMessage());
+        }
+
+        self::assertSame([], $this->sentRequests(), 'nothing may reach the transport');
+    }
+
+    public function testAnApiKeyThatCannotBeAHeaderRaisesTheBaseErrorFromTheConstructor(): void
+    {
+        $factory = new Psr17Factory();
+
+        $this->expectException(MailkubeException::class);
+        $this->expectExceptionMessage('apiKey contains a non-ASCII character or a line break');
+
+        new Client(apiKey: "mk_caf\u{e9}", httpClient: $this->http, requestFactory: $factory, streamFactory: $factory);
+    }
+
+    public function testAnUnsendableUserAgentSuffixLeavesTheSdkTokenAloneOnTheWire(): void
+    {
+        $this->queue();
+
+        $this->clientOverQueue(userAgentSuffix: "my-cli/\u{e9}")
+            ->emails->send(from: 'a@x.com', to: 'b@y.com', subject: 'Hi');
+
+        self::assertSame(
+            'mailkube-php/' . Config::version(),
+            $this->sentRequest()->getHeaderLine('User-Agent'),
+        );
     }
 
     public function testScheduledAtIsRenderedAsIso8601(): void

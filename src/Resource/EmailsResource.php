@@ -6,6 +6,8 @@ namespace Mailkube\Resource;
 
 use DateTimeInterface;
 use Mailkube\Contract\SendTransport;
+use Mailkube\Exception\MailkubeException;
+use Mailkube\Internal\HeaderValue;
 use Mailkube\Internal\RequestSpec;
 use Mailkube\Internal\Serializer;
 use Mailkube\Model\Attachment;
@@ -35,7 +37,8 @@ final class EmailsResource
      * Send an email.
      *
      * Supply ``html`` and/or ``text`` for a raw send, or ``templateId`` for a saved template.
-     * ``idempotencyKey`` travels as the ``Idempotency-Key`` header rather than in the body.
+     * ``idempotencyKey`` travels as the ``Idempotency-Key`` header rather than in the body, so a key
+     * containing CR, LF or a non-ASCII character raises {@see MailkubeException} before any request.
      * Passing ``scheduledAt`` schedules the send instead of delivering it now; the result then
      * reports {@see Email::isScheduled()}.
      *
@@ -47,6 +50,8 @@ final class EmailsResource
      * @phpstan-param list<Attachment>|null $attachments
      * @phpstan-param list<Tag>|null $tags
      * @phpstan-param array<string, string>|null $variables
+     *
+     * @throws MailkubeException If ``idempotencyKey`` cannot be sent as a header.
      */
     public function send(
         string $from,
@@ -91,7 +96,9 @@ final class EmailsResource
         $spec = new RequestSpec(
             path: 'emails',
             body: $body,
-            headers: $idempotencyKey === null ? [] : ['Idempotency-Key' => $idempotencyKey],
+            headers: $idempotencyKey === null
+                ? []
+                : ['Idempotency-Key' => HeaderValue::require('idempotencyKey', $idempotencyKey)],
         );
 
         return $this->transport->sendEmail($spec);
